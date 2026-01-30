@@ -16,6 +16,7 @@
 
 #include <opengl/shader.hpp>
 #include <noggit/rendering/Primitives.hpp>
+#include <noggit/rendering/PointLightRenderer.hpp>
 
 #include <memory>
 
@@ -127,6 +128,7 @@ namespace Noggit::Rendering
 
     // cursor
     Noggit::CursorRender _cursor_render;
+    std::unique_ptr<noggit::rendering::PointLightRenderer> _point_light_renderer;
     Noggit::Rendering::Primitives::Sphere _sphere_render;
     Noggit::Rendering::Primitives::Square _square_render;
     Noggit::Rendering::Primitives::Line _line_render;

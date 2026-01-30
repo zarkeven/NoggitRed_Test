@@ -1,10 +1,13 @@
 // This file is part of Noggit3, licensed under GNU General Public License (version 3).
 #version 330 core
 
+#define MAX_POINT_LIGHTS 8
+
 in vec2 uv1;
 in vec2 uv2;
 in float camera_dist;
 in vec3 norm;
+in vec3 world_pos;
 
 out vec4 out_color;
 
@@ -18,6 +21,10 @@ layout (std140) uniform lighting
     vec4 OceanColorDark;
     vec4 RiverColorLight;
     vec4 RiverColorDark;
+    int point_light_count;
+    int pad_point_lights[3];
+    vec4 point_light_positions[MAX_POINT_LIGHTS];
+    vec4 point_light_colors_radius[MAX_POINT_LIGHTS];
 };
 
 uniform vec4 mesh_color;
@@ -249,6 +256,7 @@ void main()
   vec3 lDiffuse = vec3(0.0, 0.0, 0.0);
   vec3 accumlatedLight = vec3(1.0, 1.0, 1.0);
 
+  vec3 point_light_diffuse = vec3(0.0);
   if(unlit == 0)
   {
       float nDotL = clamp(dot(normalize(norm), -normalize(vec3(-LightDir_FogRate.x, LightDir_FogRate.z, -LightDir_FogRate.y))), 0.0, 1.0);
@@ -260,6 +268,18 @@ void main()
 
       currColor = mix(groundColor, skyColor, 0.5 + (0.5 * nDotL));
       lDiffuse = DiffuseColor_FogStart.xyz * nDotL;
+
+      for (int i = 0; i < point_light_count && i < MAX_POINT_LIGHTS; i++)
+      {
+        vec3 light_pos = point_light_positions[i].xyz;
+        vec3 light_color = point_light_colors_radius[i].rgb;
+        float radius = max(point_light_colors_radius[i].a, 0.1);
+        vec3 to_light = light_pos - world_pos;
+        float dist = length(to_light);
+        float att = 1.0 / (1.0 + (dist / radius) * (dist / radius));
+        float nDotL_pt = clamp(dot(normalize(norm), normalize(to_light)), 0.0, 1.0);
+        point_light_diffuse += light_color * att * nDotL_pt;
+      }
   }
   else
   {
@@ -267,7 +287,7 @@ void main()
       accumlatedLight = vec3(0.0f, 0.0f, 0.0f);
   }
 
-  color.rgb = clamp(color.rgb * (currColor + lDiffuse), 0.0, 1.0);
+  color.rgb = clamp(color.rgb * (currColor + lDiffuse + point_light_diffuse), 0.0, 1.0);
 
   if(FogColor_FogOn.w != 0 && unfogged == 0)
   {

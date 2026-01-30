@@ -78,7 +78,7 @@ namespace Noggit
       generate_hotkey_row({FontNoggit::f3}, "\aToggle ground", toggles_layout);
       generate_hotkey_row({FontNoggit::f4}, "\aToggle water", toggles_layout);
       generate_hotkey_row({FontNoggit::f6}, "\aToggle WMOs", toggles_layout);
-      generate_hotkey_row({FontNoggit::f7}, "\aToggle chunk (red) and ADT (green) lines", toggles_layout);
+      generate_hotkey_row({FontNoggit::f7}, "\aToggle chunk (white) and ADT (blue) lines", toggles_layout);
       generate_hotkey_row({FontNoggit::f8}, "\aToggle detailed window", toggles_layout);
       generate_hotkey_row({FontNoggit::f9}, "\aToggle map contour", toggles_layout);
       generate_hotkey_row({FontNoggit::f10}, "\aToggle wireframe", toggles_layout);

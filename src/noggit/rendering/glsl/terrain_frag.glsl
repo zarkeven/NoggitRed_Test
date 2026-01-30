@@ -1,6 +1,8 @@
 // This file is part of Noggit3, licensed under GNU General Public License (version 3).
 #version 410 core
 
+#define MAX_POINT_LIGHTS 8
+
 layout (std140) uniform lighting
 {
   vec4 DiffuseColor_FogStart;
@@ -11,6 +13,10 @@ layout (std140) uniform lighting
   vec4 OceanColorDark;
   vec4 RiverColorLight;
   vec4 RiverColorDark;
+  int point_light_count;
+  int pad_point_lights[3];
+  vec4 point_light_positions[MAX_POINT_LIGHTS];
+  vec4 point_light_colors_radius[MAX_POINT_LIGHTS];
 };
 
 layout (std140) uniform overlay_params
@@ -245,6 +251,19 @@ void main()
   currColor = mix(groundColor, skyColor, 0.5 + (0.5 * nDotL));
   lDiffuse = DiffuseColor_FogStart.xyz * nDotL;
 
+  vec3 point_light_diffuse = vec3(0.0);
+  for (int i = 0; i < point_light_count && i < MAX_POINT_LIGHTS; i++)
+  {
+    vec3 light_pos = point_light_positions[i].xyz;
+    vec3 light_color = point_light_colors_radius[i].rgb;
+    float radius = max(point_light_colors_radius[i].a, 0.1);
+    vec3 to_light = light_pos - vary_position;
+    float dist = length(to_light);
+    float att = 1.0 / (1.0 + (dist / radius) * (dist / radius));
+    float nDotL_pt = clamp(dot(normalized_normal, normalize(to_light)), 0.0, 1.0);
+    point_light_diffuse += light_color * att * nDotL_pt;
+  }
+
   vec3 reflection = normalize(normalized_normal - (-LightDir_FogRate.xyz));
   float specularFactor = max(dot(reflection, normalize(camera - vary_position)), 0.0);
 
@@ -260,8 +279,8 @@ void main()
     out_color.rgb *= vary_mccv;
   }
 
-  // apply world lighting
-  out_color.rgb = clamp(out_color.rgb * (currColor + lDiffuse + spc), 0.0, 1.0);
+  // apply world lighting (sky + directional + point lights + specular)
+  out_color.rgb = clamp(out_color.rgb * (currColor + lDiffuse + point_light_diffuse + spc), 0.0, 1.0);
 
   // apply overlays
   if(draw_paintability_overlay != 0 && instances[instanceID].ChunkHoles_DrawImpass_TexLayerCount_CantPaint.a != 0)
@@ -301,17 +320,22 @@ void main()
     vec4 color = vec4(0.0, 0.0, 0.0, 0.0);
 
     color.a = contour_alpha(TILESIZE, vary_position.xz, fw.xz * 1.5);
-    color.g = color.a > 0.0 ? 0.8 : 0.0;
+    // ADT border lines: blue
+    if (color.a > 0.0)
+      color.rgb = vec3(0.0, 0.0, 0.8);
 
     if(color.a == 0.0)
     {
       color.a = contour_alpha(CHUNKSIZE, vary_position.xz, fw.xz);
-      color.r = color.a > 0.0 ? 0.8 : 0.0;
+      // Chunk lines: white
+      if (color.a > 0.0)
+        color.rgb = vec3(0.8);
     }
     if(draw_hole_lines != 0 && color.a == 0.0)
     {
       color.a = contour_alpha(HOLESIZE, vary_position.xz, fw.xz * 0.75);
-      color.b = 0.8;
+      // Hole lines: gray
+      color.rgb = vec3(0.5);
     }
 
     lines_drawn = color.a > 0.0;

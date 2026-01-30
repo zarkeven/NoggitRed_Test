@@ -26,6 +26,8 @@ namespace OpenGL
     glm::mat4x4 projection;
   };
 
+  constexpr int MAX_POINT_LIGHTS = 8;
+
   struct LightingUniformBlock
   {
     glm::vec4 DiffuseColor_FogStart;
@@ -36,6 +38,13 @@ namespace OpenGL
     glm::vec4 OceanColorDark;
     glm::vec4 RiverColorLight;
     glm::vec4 RiverColorDark;
+    int point_light_count;
+    // std140: scalar arrays have stride rounded up to 16 bytes, so pad_point_lights[3]
+    // occupies 3*16 = 48 bytes; then vec4 arrays align to 16 -> next at 192. We need
+    // 192 - 128 - 4 = 60 bytes of padding here.
+    int _pad_point_lights[15];
+    glm::vec4 point_light_positions[MAX_POINT_LIGHTS];
+    glm::vec4 point_light_colors_radius[MAX_POINT_LIGHTS];
   };
 
   struct TerrainParamsUniformBlock

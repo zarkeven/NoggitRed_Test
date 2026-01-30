@@ -108,6 +108,16 @@ ViewToolbar::ViewToolbar(MapView *mapView, ViewToolbar *tb)
     add_tool_icon(mapView, &mapView->_draw_climb, tr("Climb"), FontNoggit::VISIBILITY_CLIMB, tb, tb->_climb_secondary_tool);
     add_tool_icon(mapView, &mapView->_draw_vertex_color, tr("Vertex Color"), FontNoggit::VISIBILITY_VERTEX_PAINTER, tb);
     add_tool_icon(mapView, &mapView->_draw_baked_shadows, tr("Baked Shadows"), FontNoggit::VISIBILITY_BAKED_SHADOWS, tb); // TODO : better icon
+    add_tool_icon(mapView, &mapView->_show_point_light_spheres, tr("Point light spheres"), FontNoggit::TOOL_LIGHT, tb);
+    {
+      QAction* point_light_action = actions().last();
+      QWidget* btn = widgetForAction(point_light_action);
+      if (btn)
+      {
+        btn->setObjectName("pointLightSpheresToggle");
+        btn->setStyleSheet("QToolButton#pointLightSpheresToggle:checked { color: #0066ff; }");
+      }
+    }
 
     addSeparator();
 

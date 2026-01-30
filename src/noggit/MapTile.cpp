@@ -273,33 +273,45 @@ void MapTile::finishLoading()
 
     if (fourcc == 'MPLT')
     {
-      noggit::adt::AdtPointLightChunk light_chunk;
-      
-      // Read chunk data into a buffer
-      std::vector<char> chunk_data(size);
-      theFile.read(chunk_data.data(), size);
-      
-      // Create stream from buffer
-      std::stringstream chunk_stream(std::ios::in | std::ios::out | std::ios::binary);
-      chunk_stream.write("MPLT", 4);  // Write chunk ID
-      uint32_t chunk_size = size;
-      chunk_stream.write(reinterpret_cast<char*>(&chunk_size), 4);  // Write chunk size
-      chunk_stream.write(chunk_data.data(), size);  // Write chunk data
-      chunk_stream.seekg(0);
-      
-      light_chunk.readFromStream(chunk_stream);
-      
-      // Load lights into world's light manager
-      auto lights = light_chunk.getLights();
-      noggit::rendering::PointLightManager* light_manager = _world->getPointLightManager();
-      
-      if (light_manager)
+      // Validate size before allocation to avoid huge allocations on corrupted files
+      constexpr uint32_t max_point_lights_per_tile = 8u;
+      const uint32_t max_mplt_payload = max_point_lights_per_tile * sizeof(noggit::adt::SMPointLightDef);
+      if (size > max_mplt_payload || (size > 0 && size % sizeof(noggit::adt::SMPointLightDef) != 0))
       {
-        for (auto& light : lights)
+        LogDebug << "MPLT chunk invalid or corrupted (size " << size << "), skipping" << std::endl;
+      }
+      else
+      {
+        noggit::adt::AdtPointLightChunk light_chunk;
+
+        // Read chunk payload (raw light data) from file
+        std::vector<char> chunk_data(size);
+        theFile.read(chunk_data.data(), size);
+
+        // Rebuild full chunk layout (id + size + payload) for readFromStream
+        std::string chunk_buffer;
+        chunk_buffer.reserve(8 + size);
+        chunk_buffer.append("MPLT", 4);
+        chunk_buffer.append(reinterpret_cast<char const*>(&size), sizeof(size));
+        chunk_buffer.append(chunk_data.data(), size);
+
+        std::istringstream chunk_stream(chunk_buffer, std::ios::binary);
+        light_chunk.readFromStream(chunk_stream);
+
+        // Load lights into world's light manager
+        auto lights = light_chunk.getLights();
+        noggit::rendering::PointLightManager* light_manager = _world->getPointLightManager();
+
+        if (light_manager)
         {
-          light_manager->addLight(std::move(light));
+          for (auto& light : lights)
+          {
+            light_manager->addLight(std::move(light));
+          }
+          LogDebug << "Loaded " << lights.size() << " point lights from MPLT chunk" << std::endl;
+          glm::vec2 adt_tile_coords(static_cast<float>(index.x), static_cast<float>(index.z));
+          noggit::adt::AdtPointLightSerializer::showPointLightLimitWarningIfOverLimit(light_manager, adt_tile_coords);
         }
-        LogDebug << "Loaded " << lights.size() << " point lights from MPLT chunk" << std::endl;
       }
     }
   }
@@ -931,7 +943,7 @@ void MapTile::saveTile(World* world)
       
       lCurrentPosition += 8 + lMPLT_Size;
       
-      LogDebug << "Added " << (lMPLT_Size / 112) << " point lights to MPLT" << std::endl;
+      LogDebug << "Added " << (lMPLT_Size / sizeof(noggit::adt::SMPointLightDef)) << " point lights to MPLT" << std::endl;
     }
     else
     {

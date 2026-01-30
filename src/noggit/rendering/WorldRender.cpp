@@ -4,6 +4,7 @@
 #include <external/tracy/Tracy.hpp>
 #include <math/frustum.hpp>
 #include <noggit/World.h>
+#include <noggit/rendering/PointLightManager.hpp>
 #include <external/PNG2BLP/Png2Blp.h>
 #include <noggit/DBC.h>
 #include <noggit/project/CurrentProject.hpp>
@@ -1023,6 +1024,11 @@ void WorldRender::draw (glm::mat4x4 const& model_view
           _sphere_render.draw(mvp, CurrentSky->pos, diffuse, CurrentSky->r2, 32, 18, alpha_light_sphere, false, draw_wireframe_light_sphere);
       }
   }
+
+  if (!minimap_render && _point_light_renderer && _world->getPointLightManager() && _world->getPointLightManager()->showLightsInEditor())
+  {
+    _point_light_renderer->render(model_view, projection, _world->getPointLightManager());
+  }
 }
 
 void WorldRender::upload()
@@ -1044,6 +1050,9 @@ void WorldRender::upload()
   _skies = std::make_unique<Skies>(_world->mapIndex._map_id, _world->_context);
 
   _outdoor_lighting = std::make_unique<OutdoorLighting>();
+
+  _point_light_renderer = std::make_unique<noggit::rendering::PointLightRenderer>();
+  _point_light_renderer->initialize();
 
   _m2_program.reset
     ( new OpenGL::program
@@ -1249,6 +1258,11 @@ void WorldRender::unload()
   _liquid_program.reset();
 
   _cursor_render.unload();
+  if (_point_light_renderer)
+  {
+    _point_light_renderer->shutdown();
+    _point_light_renderer.reset();
+  }
   _sphere_render.unload();
   _square_render.unload();
   _line_render.unload();
@@ -1304,6 +1318,22 @@ void WorldRender::updateLightingUniformBlock(bool draw_fog, glm::vec3 const& cam
   _lighting_ubo_data.RiverColorLight = { river_color_light.x,river_color_light.y,river_color_light.z, _skies->river_shallow_alpha()};
   _lighting_ubo_data.RiverColorDark = { river_color_dark.x,river_color_dark.y,river_color_dark.z, _skies->river_deep_alpha()};
 
+  noggit::rendering::PointLightManager const* light_mgr = _world->getPointLightManager();
+  _lighting_ubo_data.point_light_count = 0;
+  if (light_mgr)
+  {
+    int n = 0;
+    for (auto const& light : light_mgr->lights())
+    {
+      if (!light || n >= OpenGL::MAX_POINT_LIGHTS)
+        break;
+      _lighting_ubo_data.point_light_positions[n] = glm::vec4(light->position(), 1.f);
+      _lighting_ubo_data.point_light_colors_radius[n] = glm::vec4(light->color(), light->radius());
+      ++n;
+    }
+    _lighting_ubo_data.point_light_count = n;
+  }
+
   gl.bindBuffer(GL_UNIFORM_BUFFER, _lighting_ubo);
   gl.bufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(OpenGL::LightingUniformBlock), &_lighting_ubo_data);
 }
@@ -1319,6 +1349,7 @@ void WorldRender::updateLightingUniformBlockMinimap(MinimapRenderSettings* setti
   _lighting_ubo_data.AmbientColor_FogEnd = { ambient, 0 };
   _lighting_ubo_data.FogColor_FogOn = { 0, 0, 0, 0 };
   _lighting_ubo_data.LightDir_FogRate = { _outdoor_light_stats.dayDir.x, _outdoor_light_stats.dayDir.y, _outdoor_light_stats.dayDir.z, _skies->fogRate() };
+  _lighting_ubo_data.point_light_count = 0;
   _lighting_ubo_data.OceanColorLight = settings->ocean_color_light;
   _lighting_ubo_data.OceanColorDark = settings->ocean_color_dark;
   _lighting_ubo_data.RiverColorLight = settings->river_color_light;

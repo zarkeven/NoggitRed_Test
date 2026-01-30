@@ -1109,6 +1109,13 @@ void MapView::setupToolbars()
   _view_toolbar = new Noggit::Ui::Tools::ViewToolbar::Ui::ViewToolbar(this, _secondary_toolbar);
   connect (this, &QObject::destroyed, _view_toolbar, &QObject::deleteLater);
 
+  if (_world && _world->getPointLightManager())
+    _world->getPointLightManager()->setShowLightsInEditor(_show_point_light_spheres.get());
+  connect(&_show_point_light_spheres, &Noggit::BoolToggleProperty::changed, this, [this](bool v) {
+    if (_world && _world->getPointLightManager())
+      _world->getPointLightManager()->setShowLightsInEditor(v);
+  });
+
   top_toolbar_layout->addWidget( _view_toolbar);
   sec_toolbar_layout->addWidget( _secondary_toolbar);
 }

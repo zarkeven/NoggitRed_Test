@@ -20,6 +20,7 @@ out vec2 uv1;
 out vec2 uv2;
 out float camera_dist;
 out vec3 norm;
+out vec3 world_pos;
 
 layout (std140) uniform matrices
 {
@@ -97,6 +98,7 @@ void main()
   mat3 normMatrix = mat3(transform * boneTransformMat);
 
   vec4 vertex = cameraMatrix * pos;
+  world_pos = (transform * boneTransformMat * vec4(pos.xyz, 1.0)).xyz;
 
   // important to normalize because of the scaling !!
   norm = normalize(normMatrix * normal);

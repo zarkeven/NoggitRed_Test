@@ -1,6 +1,8 @@
 // This file is part of Noggit3, licensed under GNU General Public License (version 3).
 #version 410 core
 
+#define MAX_POINT_LIGHTS 8
+
 // flags
 #define eWMOBatch_ExteriorLit 0x1u
 #define eWMOBatch_HasMOCV 0x2u
@@ -17,6 +19,10 @@ layout (std140) uniform lighting
   vec4 OceanColorDark;
   vec4 RiverColorLight;
   vec4 RiverColorDark;
+  int point_light_count;
+  int pad_point_lights[3];
+  vec4 point_light_positions[MAX_POINT_LIGHTS];
+  vec4 point_light_colors_radius[MAX_POINT_LIGHTS];
 };
 
 uniform vec3 camera;
@@ -143,6 +149,21 @@ vec3 apply_lighting(vec3 material)
 
     currColor = mix(groundColor, skyColor, 0.5 + (0.5 * nDotL));
     lDiffuse = diffuse_term * nDotL;
+
+    vec3 point_light_diffuse = vec3(0.0);
+    for (int i = 0; i < point_light_count && i < MAX_POINT_LIGHTS; i++)
+    {
+      vec3 light_pos = point_light_positions[i].xyz;
+      vec3 light_color = point_light_colors_radius[i].rgb;
+      float radius = max(point_light_colors_radius[i].a, 0.1);
+      vec3 to_light = light_pos - f_position;
+      float dist = length(to_light);
+      float att = 1.0 / (1.0 + (dist / radius) * (dist / radius));
+      float nDotL_pt = clamp(dot(normalize(f_normal), normalize(to_light)), 0.0, 1.0);
+      point_light_diffuse += light_color * att * nDotL_pt;
+    }
+
+    return clamp(material.rgb * (currColor + lDiffuse + point_light_diffuse), 0.0, 1.0);
   }
   else
   {
