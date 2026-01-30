@@ -11,6 +11,7 @@
 #include <noggit/MapView.h>
 #include <noggit/ui/FontNoggit.hpp>
 #include <noggit/BoolToggleProperty.hpp>
+#include <QtGui/QIcon>
 #include <noggit/ui/FlattenTool.hpp>
 
 namespace Noggit
@@ -62,6 +63,12 @@ namespace Noggit
                          Noggit::BoolToggleProperty* view_state,
                          const QString& name,
                          const Noggit::Ui::FontNoggit::Icons& icon,
+                         ViewToolbar* sec_tool_bar,
+                         QVector<QWidgetAction*> sec_action_bar = QVector<QWidgetAction*>());
+      void add_tool_icon(MapView* mapView,
+                         Noggit::BoolToggleProperty* view_state,
+                         const QString& name,
+                         QIcon const& icon,
                          ViewToolbar* sec_tool_bar,
                          QVector<QWidgetAction*> sec_action_bar = QVector<QWidgetAction*>());
 

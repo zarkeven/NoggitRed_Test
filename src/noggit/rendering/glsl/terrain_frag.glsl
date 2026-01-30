@@ -39,7 +39,8 @@ layout (std140) uniform overlay_params
   int climb_use_smooth_interpolation;
   float climb_value;
   int draw_vertex_color;
-  int padding[3];
+  int draw_texture_count_overlay;
+  int padding[2];
 };
 
 struct ChunkInstanceData
@@ -301,6 +302,18 @@ void main()
   if(draw_selection_overlay != 0 && instances[instanceID].AreaIDColor_Pad2_DrawSelection.a != 0)
   {
    out_color.rgb = mix(vec3(1.0), out_color.rgb, 0.5);
+  }
+
+  // Texture count overlay: 1=green, 2=light green, 3=orange, 4=red
+  if (draw_texture_count_overlay != 0)
+  {
+    int layer_count = instances[instanceID].ChunkHoles_DrawImpass_TexLayerCount_CantPaint.b;
+    vec3 tex_count_color = vec3(0.2, 0.2, 0.2);
+    if (layer_count == 1) tex_count_color = vec3(0.0, 0.8, 0.0);       // Green
+    else if (layer_count == 2) tex_count_color = vec3(0.56, 0.93, 0.56); // Light green
+    else if (layer_count == 3) tex_count_color = vec3(1.0, 0.65, 0.0);   // Orange
+    else if (layer_count >= 4) tex_count_color = vec3(1.0, 0.0, 0.0);    // Red
+    out_color.rgb = out_color.rgb * 0.4 + tex_count_color * 0.6;
   }
 
   if (draw_shadows != 0)

@@ -90,6 +90,7 @@ void WorldRender::draw (glm::mat4x4 const& model_view
     _terrain_params_ubo_data.draw_areaid_overlay = false;
     _terrain_params_ubo_data.draw_paintability_overlay = false;
     _terrain_params_ubo_data.draw_selection_overlay = false;
+    _terrain_params_ubo_data.draw_texture_count_overlay = false;
     _terrain_params_ubo_data.draw_wireframe = false;
     _need_terrain_params_ubo_update = true;
   }

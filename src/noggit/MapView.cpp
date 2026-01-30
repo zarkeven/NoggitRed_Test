@@ -253,6 +253,7 @@ void MapView::set_editing_mode(editing_mode mode)
     _world->renderer()->getTerrainParamsUniformBlock()->draw_impass_overlay = false;
     _world->renderer()->getTerrainParamsUniformBlock()->draw_paintability_overlay = false;
     _world->renderer()->getTerrainParamsUniformBlock()->draw_selection_overlay = false;
+    _world->renderer()->getTerrainParamsUniformBlock()->draw_texture_count_overlay = false;
     _minimap->use_selection(nullptr);
 
     bool use_classic_ui = _settings->value("classicUI", true).toBool();
@@ -1114,6 +1115,13 @@ void MapView::setupToolbars()
   connect(&_show_point_light_spheres, &Noggit::BoolToggleProperty::changed, this, [this](bool v) {
     if (_world && _world->getPointLightManager())
       _world->getPointLightManager()->setShowLightsInEditor(v);
+  });
+  connect(&_draw_texture_count_overlay, &Noggit::BoolToggleProperty::changed, this, [this](bool v) {
+    if (_world && _world->renderer())
+    {
+      _world->renderer()->getTerrainParamsUniformBlock()->draw_texture_count_overlay = v;
+      _world->renderer()->markTerrainParamsUniformBlockDirty();
+    }
   });
 
   top_toolbar_layout->addWidget( _view_toolbar);

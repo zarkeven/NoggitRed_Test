@@ -5,9 +5,63 @@
 #include <noggit/ui/FontAwesome.hpp>
 #include <QSlider>
 #include <QtCore/QSettings>
+#include <QtGui/QIconEngine>
+#include <QtGui/QFontDatabase>
+#include <QtGui/QPainter>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QStyle>
 
 using namespace Noggit::Ui;
 using namespace Noggit::Ui::Tools::ViewToolbar::Ui;
+
+namespace
+{
+  // Icon engine: grid (FontAwesome "th") with "4" badge in bottom-right.
+  class GridWithBadgeIconEngine : public QIconEngine
+  {
+  public:
+    QIconEngine* clone() const override { return new GridWithBadgeIconEngine(); }
+    void paint(QPainter* painter, QRect const& rect, QIcon::Mode mode, QIcon::State state) override
+    {
+      painter->save();
+      QPalette p = QApplication::style()->standardPalette();
+      QColor color = (state == QIcon::On)
+        ? p.color(QPalette::WindowText)
+        : p.color(QPalette::Disabled, QPalette::WindowText);
+      painter->setPen(color);
+
+      int key = rect.height();
+      if (!_fa_fonts.count(key))
+      {
+        int id = QFontDatabase::addApplicationFont(":/fonts/font_awesome.otf");
+        if (id == -1)
+        {
+          painter->restore();
+          return;
+        }
+        QFont font(QFontDatabase::applicationFontFamilies(id).at(0));
+        font.setPixelSize(key);
+        _fa_fonts[key] = font;
+      }
+      painter->setFont(_fa_fonts.at(key));
+      painter->drawText(rect, QString(QChar(FontAwesome::th)), QTextOption(Qt::AlignCenter | Qt::AlignVCenter));
+
+      // "4" badge in bottom-right
+      int badge_h = qMax(3, key / 2);
+      int badge_w = qMax(3, key / 2);
+      QFont badge_font = painter->font();
+      badge_font.setPixelSize(badge_h);
+      badge_font.setBold(true);
+      painter->setFont(badge_font);
+      QRect badge_rect(rect.right() - badge_w - 1, rect.bottom() - badge_h - 1, badge_w, badge_h);
+      painter->drawText(badge_rect, "4", QTextOption(Qt::AlignRight | Qt::AlignBottom));
+      painter->restore();
+    }
+  private:
+    static std::map<int, QFont> _fa_fonts;
+  };
+  std::map<int, QFont> GridWithBadgeIconEngine::_fa_fonts;
+}
 
 ViewToolbar::ViewToolbar(MapView* mapView)
   : _tool_group(this)
@@ -118,6 +172,7 @@ ViewToolbar::ViewToolbar(MapView *mapView, ViewToolbar *tb)
         btn->setStyleSheet("QToolButton#pointLightSpheresToggle:checked { color: #0066ff; }");
       }
     }
+    add_tool_icon(mapView, &mapView->_draw_texture_count_overlay, tr("Texture count per chunk (1=green, 2=light green, 3=orange, 4=red)"), QIcon(new GridWithBadgeIconEngine()), tb);
 
     addSeparator();
 
@@ -391,7 +446,17 @@ void ViewToolbar::add_tool_icon(MapView* mapView,
                                 ViewToolbar* sec_tool_bar,
                                 QVector<QWidgetAction*> sec_action_bar)
 {
-    auto action = addAction(FontNoggitIcon{icon}, name);
+    add_tool_icon(mapView, view_state, name, FontNoggitIcon{icon}, sec_tool_bar, sec_action_bar);
+}
+
+void ViewToolbar::add_tool_icon(MapView* mapView,
+                                Noggit::BoolToggleProperty* view_state,
+                                const QString& name,
+                                QIcon const& icon,
+                                ViewToolbar* sec_tool_bar,
+                                QVector<QWidgetAction*> sec_action_bar)
+{
+    auto action = addAction(icon, name);
     connect (action, &QAction::triggered, [action, view_state] () {
         action->setChecked(!view_state->get());
         view_state->set(!view_state->get());

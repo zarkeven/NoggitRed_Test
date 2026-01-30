@@ -4,6 +4,7 @@
 
 #include <QtGui/QOpenGLContext>
 #include <glm/mat4x4.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <array>
 
@@ -28,6 +29,10 @@ namespace OpenGL
 
   constexpr int MAX_POINT_LIGHTS = 8;
 
+  // Layout must match std140 in GLSL lighting block exactly:
+  // - 8 vec4s (0-127), int point_light_count (128-131), 12 bytes padding (132-143),
+  // - int pad_point_lights[3] with stride 16 each (144, 160, 176), 12 bytes pad (180-191),
+  // - point_light_positions at 192, point_light_colors_radius at 320.
   struct LightingUniformBlock
   {
     glm::vec4 DiffuseColor_FogStart;
@@ -39,13 +44,18 @@ namespace OpenGL
     glm::vec4 RiverColorLight;
     glm::vec4 RiverColorDark;
     int point_light_count;
-    // std140: scalar arrays have stride rounded up to 16 bytes, so pad_point_lights[3]
-    // occupies 3*16 = 48 bytes; then vec4 arrays align to 16 -> next at 192. We need
-    // 192 - 128 - 4 = 60 bytes of padding here.
-    int _pad_point_lights[15];
+    char _pad_after_count[12];   // 132-143: align pad_point_lights to 16
+    int _pad_point_lights_0;     // 144 (pad_point_lights[0] in GLSL)
+    char _pad_pl_1[12];         // 148-159
+    int _pad_point_lights_1;    // 160 (pad_point_lights[1])
+    char _pad_pl_2[12];         // 164-175
+    int _pad_point_lights_2;    // 176 (pad_point_lights[2])
+    char _pad_before_positions[12];  // 180-191: align point_light_positions to 192
     glm::vec4 point_light_positions[MAX_POINT_LIGHTS];
     glm::vec4 point_light_colors_radius[MAX_POINT_LIGHTS];
   };
+  static_assert(offsetof(LightingUniformBlock, point_light_positions) == 192u,
+                "LightingUniformBlock must match std140 layout (point_light_positions at 192)");
 
   struct TerrainParamsUniformBlock
   {
@@ -67,7 +77,8 @@ namespace OpenGL
     int climb_use_smooth_interpolation = false;
     float climb_value;
     int draw_vertex_color = true;
-    int padding[3];
+    int draw_texture_count_overlay = false;
+    int padding[2];
   };
 
   struct ChunkInstanceDataUniformBlock
