@@ -12,10 +12,15 @@
 #include <noggit/rendering/Primitives.hpp>
 #include "noggit/rendering/LiquidTextureManager.hpp"
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QtOpenGLWidgets/QOpenGLWidget>
+#include <QtOpenGL/QOpenGLFramebufferObject>
+#else
 #include <QOpenGLWidget>
+#include <QOpenGLFramebufferObject>
+#endif
 #include <QSettings>
 #include <QOpenGLContext>
-#include <QOpenGLFramebufferObjectFormat>
 #include <QOffscreenSurface>
 #include <QPixmap>
 

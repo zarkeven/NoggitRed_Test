@@ -27,7 +27,11 @@
 #include <QtCore/QTimer>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QLabel>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QtOpenGLWidgets/QOpenGLWidget>
+#else
 #include <QtWidgets/QOpenGLWidget>
+#endif
 #include <QWidgetAction>
 #include <QOpenGLContext>
 

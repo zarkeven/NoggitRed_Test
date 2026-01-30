@@ -25,8 +25,8 @@
 
 #include <QDropEvent>
 #include <QDragEnterEvent>
-#include <QDesktopWidget>
 #include <QMimeData>
+#include <QGuiApplication>
 #include <QPushButton>
 #include <QScreen>
 
@@ -310,13 +310,16 @@ void ColorDialog::dropEvent(QDropEvent *event)
 
 static QColor get_screen_color(const QPoint &global_pos)
 {
-    int screenNum = QApplication::desktop()->screenNumber(global_pos);
-    QScreen *screen = QApplication::screens().at(screenNum);
-
-    WId wid = QApplication::desktop()->winId();
-    QImage img = screen->grabWindow(wid, global_pos.x(), global_pos.y(), 1, 1).toImage();
-
-    return img.pixel(0,0);
+    QScreen *screen = QGuiApplication::screenAt(global_pos);
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    if (!screen)
+        return QColor();
+    // WId 0 = root/desktop window for grabWindow
+    QImage img = screen->grabWindow(0, global_pos.x(), global_pos.y(), 1, 1).toImage();
+    if (img.isNull() || img.width() < 1 || img.height() < 1)
+        return QColor();
+    return img.pixel(0, 0);
 }
 
 void ColorDialog::mouseReleaseEvent(QMouseEvent *event)

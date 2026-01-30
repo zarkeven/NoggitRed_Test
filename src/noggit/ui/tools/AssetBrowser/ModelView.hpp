@@ -2,7 +2,11 @@
 #define NOGGIT_ModelView_HPP
 
 #include <QWidget>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QtOpenGLWidgets/QOpenGLWidget>
+#else
 #include <QOpenGLWidget>
+#endif
 #include <QSettings>
 #include <QMouseEvent>
 #include <QWheelEvent>

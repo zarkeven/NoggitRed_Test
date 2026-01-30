@@ -11,10 +11,10 @@ following libraries:
 * OpenGL
 * StormLib (by Ladislav Zezula)
 * CascLib (by Ladislav Zezula)
-* Qt5
+* Qt6
 * Lua5.x
 
-On Windows you only need to install Qt5 yourself, the rest of the dependencies are pulled through FetchContent automatically.
+On Windows you only need to install Qt6 yourself, the rest of the dependencies are pulled through FetchContent automatically.
 Supporting for Linux and Mac for this feature is coming in the future.
 In case FetchContent is not available (e.g. no internet connection), the find scripts will look for system installed libraries.
 
@@ -36,8 +36,8 @@ corresponding versions for other dependencies.
 ### CMake ###
 Any recent CMake 3.x version should work. Just take the latest.
 
-### Qt5 ###
-Install Qt5 to `<Qt-install>`, downloading a pre-built package from
+### Qt6 ###
+Install Qt6 to `<Qt-install>`, downloading a pre-built package from
 https://www.qt.io/download-open-source/#section-2.
 
 Note that during installation you only need **one** version of Qt and
@@ -91,14 +91,14 @@ To launch noggit you will need the following DLLs from Qt loadable. Install
 them in the system, or copy them from `C:/Qt/X.X/msvcXXXX/bin` into the
 directory containing noggit.exe, i.e. `CMAKE_INSTALL_PREFIX` configured.
 
-* release: Qt5Core, Qt5OpenGL, Qt5Widgets, Qt5Gui
-* debug: Qt5Cored, Qt5OpenGLd, Qt5Widgetsd, Qt5Guid 
+* release: Qt6Core, Qt6OpenGL, Qt6OpenGLWidgets, Qt6Widgets, Qt6Gui
+* debug: Qt6Cored, Qt6OpenGLd, Qt6OpenGLWidgetsd, Qt6Widgetsd, Qt6Guid 
 
 ## Linux ##
 On **Ubuntu** you can install the building requirements using:
 
 ```bash
-sudo apt install freeglut3-dev libboost-all-dev qt5-default libstorm-dev
+sudo apt install freeglut3-dev libboost-all-dev qt6-base-dev libstorm-dev
 ```
 
 Compile and build using:

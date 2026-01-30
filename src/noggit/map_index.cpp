@@ -19,7 +19,7 @@
 #include <QtCore/QSettings>
 #include <QByteArray>
 #include <QTextStream>
-#include <QRegExp>
+#include <QRegularExpression>
 #include <QFile>
 
 #include <forward_list>
@@ -1100,7 +1100,7 @@ void MapIndex::loadMinimapMD5translate()
       continue;
     }
 
-    QStringList line_split = line.split(QRegExp("[\t]"));
+    QStringList line_split = line.split(QRegularExpression(QStringLiteral("[\\t]")));
 
     if (line_split.length() < 2)
     {

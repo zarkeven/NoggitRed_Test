@@ -2,7 +2,11 @@
 
 #pragma once
 #include <opengl/types.hpp>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QtOpenGL/QOpenGLFunctions_4_1_Core>
+#else
 #include <QtGui/QOpenGLFunctions_4_1_Core>
+#endif
 
 // NOGGIT_FORCEINLINE ---------------------------------------------//
 // Macro to use in place of 'inline' to force a function to be inline

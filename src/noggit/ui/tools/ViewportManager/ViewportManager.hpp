@@ -1,7 +1,11 @@
 #ifndef NOGGIT_VIEWPORTMANAGER_HPP
 #define NOGGIT_VIEWPORTMANAGER_HPP
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QtOpenGLWidgets/QOpenGLWidget>
+#else
 #include <QOpenGLWidget>
+#endif
 #include <vector>
 #include <noggit/ContextObject.hpp>
 

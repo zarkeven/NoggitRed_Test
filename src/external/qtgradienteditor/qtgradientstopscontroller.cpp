@@ -675,10 +675,8 @@ QtGradientStopsController::~QtGradientStopsController()
 void QtGradientStopsController::setGradientStops(const QGradientStops &stops)
 {
     d_ptr->m_model->clear();
-    QVectorIterator<QPair<qreal, QColor> > it(stops);
-    QtGradientStop *first = 0;
-    while (it.hasNext()) {
-        QPair<qreal, QColor> pair = it.next();
+    QtGradientStop *first = nullptr;
+    for (const QPair<qreal, QColor> &pair : stops) {
         QtGradientStop *stop = d_ptr->m_model->addStop(pair.first, pair.second);
         if (!first)
             first = stop;
@@ -691,9 +689,7 @@ QGradientStops QtGradientStopsController::gradientStops() const
 {
     QGradientStops stops;
     QList<QtGradientStop *> stopsList = d_ptr->m_model->stops().values();
-    QListIterator<QtGradientStop *> itStop(stopsList);
-    while (itStop.hasNext()) {
-        QtGradientStop *stop = itStop.next();
+    for (QtGradientStop *stop : stopsList) {
         stops << QPair<qreal, QColor>(stop->position(), stop->color());
     }
     return stops;

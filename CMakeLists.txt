@@ -110,7 +110,7 @@ set(FASTNOISE2_NOISETOOL OFF CACHE BOOL "")
 FIND_PACKAGE(FastNoise2 REQUIRED)
 
 FIND_PACKAGE(Sol2 REQUIRED)
-FIND_PACKAGE(Qt5 COMPONENTS Widgets OpenGL OpenGLExtensions Network Xml Multimedia REQUIRED)
+FIND_PACKAGE(Qt6 COMPONENTS Widgets OpenGL OpenGLWidgets Gui Network Xml Multimedia REQUIRED)
 
 IF(USE_SQL)
   FIND_LIBRARY(MYSQL_LIBRARY NAMES libmysql
@@ -190,7 +190,7 @@ INCLUDE_DIRECTORIES("${CMAKE_SOURCE_DIR}/${EXTERNAL_SOURCE_DIR}/qtgradienteditor
 INCLUDE_DIRECTORIES("${CMAKE_SOURCE_DIR}/${EXTERNAL_SOURCE_DIR}/tracy")
 INCLUDE_DIRECTORIES("${CMAKE_SOURCE_DIR}/${EXTERNAL_SOURCE_DIR}/blizzard-database-library/include")
 INCLUDE_DIRECTORIES("${CMAKE_SOURCE_DIR}/${EXTERNAL_SOURCE_DIR}/blizzard-archive-library/include")
-INCLUDE_DIRECTORIES(${Qt5Gui_PRIVATE_INCLUDE_DIRS})
+INCLUDE_DIRECTORIES(${Qt6Gui_PRIVATE_INCLUDE_DIRS})
 
 #Load noggit source files
 collect_files(math_sources src/math FALSE "*.cpp" "")
@@ -237,9 +237,9 @@ IF(WIN32)
 ENDIF(WIN32)
 
 collect_files(resource_files resources FALSE "*.qrc" "")
-qt5_add_resources(compiled_resource_files ${resource_files})
+qt_add_resources(compiled_resource_files ${resource_files})
 collect_files(ui_files src TRUE "*.ui" "")
-qt5_wrap_ui(compiled_ui_files ${ui_files})
+qt_wrap_ui(compiled_ui_files ${ui_files})
 
 assign_specific_source_group("noggit/ui/generated" ${compiled_ui_files})
 assign_specific_source_group("util/win" ${os_sources} ${os_headers})
@@ -336,13 +336,14 @@ TARGET_LINK_LIBRARIES (noggit
   ${OPENGL_LIBRARIES}
   StormLib
   CascLib
-  Qt5::Widgets
-  Qt5::OpenGL
-  Qt5::OpenGLExtensions
-  Qt5::Xml
-  Qt5::Network
-  Qt5::Multimedia
-  ColorWidgets-qt5
+  Qt6::Widgets
+  Qt6::OpenGL
+  Qt6::OpenGLWidgets
+  Qt6::Gui
+  Qt6::Xml
+  Qt6::Network
+  Qt6::Multimedia
+  ColorWidgets-qt6
   FramelessHelper
   qt_imgui_widgets
   qtadvanceddocking
@@ -382,10 +383,17 @@ add_custom_command(TARGET noggit POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E remove -f 
         $<TARGET_FILE_DIR:noggit>/definitions/.git)
 
-# deploy for Qt on Windows
+# deploy for Qt6 on Windows
 IF(WIN32)
-  include(windeployqt)
-  windeployqt(noggit)
+  qt_generate_deploy_app_script(
+    TARGET noggit
+    OUTPUT_SCRIPT deploy_script
+    NO_UNSUPPORTED_PLATFORM_ERROR
+  )
+  add_custom_target(deploy_noggit
+    COMMAND ${CMAKE_COMMAND} -P ${deploy_script}
+    DEPENDS noggit
+  )
 ENDIF()
 
 SET_PROPERTY(TARGET noggit PROPERTY AUTOMOC ON)
@@ -447,7 +455,7 @@ includePlatform("pack")
 if(WIN32)
   target_compile_options(lodepng PRIVATE /wd4334 /wd4267)
   target_compile_options(FramelessHelper PRIVATE /wd4996)
-  target_compile_options(ColorWidgets-qt5 PRIVATE /wd4996)
+  target_compile_options(ColorWidgets-qt6 PRIVATE /wd4996)
   target_compile_options(qtadvanceddocking PRIVATE /wd4996)
   target_compile_options(nodes PRIVATE /wd4100 /wd4267 /wd4456 /wd4101 /wd5054 /wd4458 /wd4018 /wd4189)
   target_compile_options(noiseutils-static PRIVATE /wd4244)
@@ -483,7 +491,7 @@ if(${FAST_BUILD_LIB_JUMBO})
   set_target_properties(qtadvanceddocking PROPERTIES UNITY_BUILD ON)
   set_target_properties(FramelessHelper PROPERTIES UNITY_BUILD ON)
   set_target_properties(imgui PROPERTIES UNITY_BUILD ON)
-  set_target_properties(ColorWidgets-qt5 PROPERTIES UNITY_BUILD ON)
+  set_target_properties(ColorWidgets-qt6 PROPERTIES UNITY_BUILD ON)
   set_target_properties(blizzard-archive-library PROPERTIES UNITY_BUILD ON)
   set_target_properties(blizzard-database-library PROPERTIES UNITY_BUILD ON)
   set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/external/blizzard-archive-library/src/Listfile.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)

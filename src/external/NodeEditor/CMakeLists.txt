@@ -33,14 +33,16 @@ endif()
 
 add_subdirectory(external)
 
-# Find the QtWidgets library
-find_package(Qt5 5.10 COMPONENTS
+# Find the Qt library
+find_package(Qt6 6.2 COMPONENTS
              Core
              Widgets
              Gui
-             OpenGL)
+             OpenGL
+             OpenGLWidgets
+             REQUIRED)
 
-qt5_add_resources(RESOURCES ./resources/resources.qrc)
+qt_add_resources(RESOURCES ./resources/resources.qrc)
 
 # Unfortunately, as we have a split include/src, AUTOMOC doesn't work.
 # We'll have to manually specify some files
@@ -89,15 +91,16 @@ target_include_directories(nodes
 
 target_link_libraries(nodes
   PUBLIC
-    Qt5::Core
-    Qt5::Widgets
-    Qt5::Gui
-    Qt5::OpenGL
+    Qt6::Core
+    Qt6::Widgets
+    Qt6::Gui
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
 )
 
 target_compile_definitions(nodes
   PUBLIC
-    ${Qt5Widgets_DEFINITIONS}
+    ${Qt6Widgets_DEFINITIONS}
     NODE_EDITOR_SHARED
   PRIVATE
     NODE_EDITOR_EXPORTS

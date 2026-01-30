@@ -6,21 +6,60 @@
 #include <opengl/context.hpp>
 #include <noggit/Log.h>
 #include <glm/vec2.hpp>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <QtOpenGLExtensions/QOpenGLExtensions>
+#endif
 #include <QtGui/QOpenGLFunctions>
 #include <util/CurrentFunction.hpp>
 #include <memory>
+#include <unordered_map>
 
 
 namespace
 {
   std::size_t inside_gl_begin_end = 0;
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  // Qt6: QOpenGLExtensions module removed; load ARB_vertex_program via getProcAddress
+#ifndef QOPENGLF_APIENTRY
+#define QOPENGLF_APIENTRY
+#endif
+  struct ARB_vertex_program_functions
+  {
+    typedef void (QOPENGLF_APIENTRY *glGenProgramsARB_t)(GLsizei, GLuint*);
+    typedef void (QOPENGLF_APIENTRY *glDeleteProgramsARB_t)(GLsizei, const GLuint*);
+    typedef void (QOPENGLF_APIENTRY *glBindProgramARB_t)(GLenum, GLuint);
+    typedef void (QOPENGLF_APIENTRY *glProgramStringARB_t)(GLenum, GLenum, GLsizei, const GLvoid*);
+    typedef void (QOPENGLF_APIENTRY *glProgramLocalParameter4fARB_t)(GLenum, GLuint, GLfloat, GLfloat, GLfloat, GLfloat);
+    glGenProgramsARB_t glGenProgramsARB = nullptr;
+    glDeleteProgramsARB_t glDeleteProgramsARB = nullptr;
+    glBindProgramARB_t glBindProgramARB = nullptr;
+    glProgramStringARB_t glProgramStringARB = nullptr;
+    glProgramLocalParameter4fARB_t glProgramLocalParameter4fARB = nullptr;
+  };
+  static std::unordered_map<QOpenGLContext*, ARB_vertex_program_functions> _arb_vertex_program_cache;
+  static ARB_vertex_program_functions const* get_arb_vertex_program(QOpenGLContext* ctx)
+  {
+    if (!ctx || !ctx->hasExtension("GL_ARB_vertex_program"))
+      return nullptr;
+    auto& f = _arb_vertex_program_cache[ctx];
+    if (!f.glGenProgramsARB)
+    {
+      f.glGenProgramsARB = (ARB_vertex_program_functions::glGenProgramsARB_t)ctx->getProcAddress("glGenProgramsARB");
+      f.glDeleteProgramsARB = (ARB_vertex_program_functions::glDeleteProgramsARB_t)ctx->getProcAddress("glDeleteProgramsARB");
+      f.glBindProgramARB = (ARB_vertex_program_functions::glBindProgramARB_t)ctx->getProcAddress("glBindProgramARB");
+      f.glProgramStringARB = (ARB_vertex_program_functions::glProgramStringARB_t)ctx->getProcAddress("glProgramStringARB");
+      f.glProgramLocalParameter4fARB = (ARB_vertex_program_functions::glProgramLocalParameter4fARB_t)ctx->getProcAddress("glProgramLocalParameter4fARB");
+    }
+    return &f;
+  }
+#else
   template<typename Extension> struct extension_traits;
   template<> struct extension_traits<QOpenGLExtension_ARB_vertex_program>
   {
     static constexpr char const* const name = "GL_ARB_vertex_program";
   };
+#endif
 
   struct verify_context_and_check_for_gl_errors
   {
@@ -512,17 +551,32 @@ void OpenGL::context::drawRangeElements (GLenum mode, GLuint start, GLuint end, 
 void OpenGL::context::genPrograms (GLsizei count, GLuint* programs)
 {
   verify_context_and_check_for_gl_errors const _ (_current_context, NOGGIT_CURRENT_FUNCTION);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  ARB_vertex_program_functions const* arb = get_arb_vertex_program(_current_context);
+  if (arb && arb->glGenProgramsARB) arb->glGenProgramsARB(count, programs);
+#else
   return _.extension_functions<QOpenGLExtension_ARB_vertex_program>()->glGenProgramsARB (count, programs);
+#endif
 }
 void OpenGL::context::deletePrograms (GLsizei count, GLuint* programs)
 {
   verify_context_and_check_for_gl_errors const _ (_current_context, NOGGIT_CURRENT_FUNCTION);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  ARB_vertex_program_functions const* arb = get_arb_vertex_program(_current_context);
+  if (arb && arb->glDeleteProgramsARB) arb->glDeleteProgramsARB(count, programs);
+#else
   return _.extension_functions<QOpenGLExtension_ARB_vertex_program>()->glDeleteProgramsARB (count, programs);
+#endif
 }
 void OpenGL::context::bindProgram (GLenum target, GLuint program)
 {
   verify_context_and_check_for_gl_errors const _ (_current_context, NOGGIT_CURRENT_FUNCTION);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  ARB_vertex_program_functions const* arb = get_arb_vertex_program(_current_context);
+  if (arb && arb->glBindProgramARB) arb->glBindProgramARB(target, program);
+#else
   return _.extension_functions<QOpenGLExtension_ARB_vertex_program>()->glBindProgramARB (target, program);
+#endif
 }
 void OpenGL::context::programString (GLenum target, GLenum format, GLsizei len, GLvoid const* pointer)
 {
@@ -536,7 +590,12 @@ void OpenGL::context::programString (GLenum target, GLenum format, GLsizei len, 
         return " at " + std::to_string (error_position) + ": " + reinterpret_cast<char const*> (getString (GL_PROGRAM_ERROR_STRING_ARB));
       }
     );
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  ARB_vertex_program_functions const* arb = get_arb_vertex_program(_current_context);
+  if (arb && arb->glProgramStringARB) arb->glProgramStringARB(target, format, len, pointer);
+#else
   return _.extension_functions<QOpenGLExtension_ARB_vertex_program>()->glProgramStringARB (target, format, len, pointer);
+#endif
 }
 void OpenGL::context::getProgramiv (GLuint program, GLenum pname, GLint* params)
 {
@@ -548,7 +607,12 @@ void OpenGL::context::getProgramiv (GLuint program, GLenum pname, GLint* params)
 void OpenGL::context::programLocalParameter4f (GLenum target, GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w)
 {
   verify_context_and_check_for_gl_errors const _ (_current_context, NOGGIT_CURRENT_FUNCTION);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  ARB_vertex_program_functions const* arb = get_arb_vertex_program(_current_context);
+  if (arb && arb->glProgramLocalParameter4fARB) arb->glProgramLocalParameter4fARB(target, index, x, y, z, w);
+#else
   return _.extension_functions<QOpenGLExtension_ARB_vertex_program>()->glProgramLocalParameter4fARB (target, index, x, y, z, w);
+#endif
 }
 
 void OpenGL::context::getBooleanv (GLenum target, GLboolean* value)

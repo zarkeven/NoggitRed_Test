@@ -149,9 +149,8 @@ static QDomElement saveGradient(QDomDocument &doc, const QGradient &gradient)
     gradElem.setAttribute(QLatin1String("coordinateMode"), gradientCoordinateModeToString(gradient.coordinateMode()));
 
     QGradientStops stops = gradient.stops();
-    QVectorIterator<QGradientStop > it(stops);
-    while (it.hasNext())
-        gradElem.appendChild(saveGradientStop(doc, it.next()));
+    for (const QGradientStop &stop : stops)
+        gradElem.appendChild(saveGradientStop(doc, stop));
 
     if (type == QGradient::LinearGradient) {
         const QLinearGradient &g = *static_cast<const QLinearGradient *>(&gradient);
