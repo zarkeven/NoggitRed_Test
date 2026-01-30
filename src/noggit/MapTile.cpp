@@ -13,11 +13,15 @@
 #include <noggit/texture_set.hpp>
 #include <noggit/ui/TexturingGUI.h>
 #include <noggit/application/NoggitApplication.hpp>
+#include <noggit/rendering/PointLightManager.hpp>
+#include <noggit/adt/AdtPointLightChunk.hpp>
+#include <noggit/adt/AdtPointLightSerializer.hpp>
 #include <ClientFile.hpp>
 #include <opengl/scoped.hpp>
 #include <opengl/shader.hpp>
 #include <external/tracy/Tracy.hpp>
 #include <util/CurrentFunction.hpp>
+#include <sstream>
 
 #include <noggit/World.inl>
 #include <QtCore/QSettings>
@@ -139,11 +143,20 @@ void MapTile::finishLoading()
   // - MHDR ----------------------------------------------
 
   theFile.read(&fourcc, 4);
-  theFile.seekRelative(4);
+  theFile.read(&size, 4);
 
   assert(fourcc == 'MHDR');
 
-  theFile.read(&Header, sizeof(MHDR));
+  // Read MHDR - handle both old (0x40) and new (0x44) sizes
+  theFile.read(&Header, 0x40);  // Read base MHDR structure
+  if (size >= 0x44)  // If chunk is larger, read mplt field
+  {
+    theFile.read(&Header.mplt, 4);
+  }
+  else
+  {
+    Header.mplt = 0;  // Old format, no MPLT chunk
+  }
 
   mFlags = Header.flags;
 
@@ -248,6 +261,46 @@ void MapTile::finishLoading()
     for (unsigned int i = 0; i < size / sizeof(ENTRY_MODF); ++i)
     {
       lWMOInstances.push_back(modf_ptr[i]);
+    }
+  }
+
+  // - MPLT (Point Lights) ----------------------------------------------
+  if (Header.mplt != 0)
+  {
+    theFile.seek(Header.mplt + 0x14);
+    theFile.read(&fourcc, 4);
+    theFile.read(&size, 4);
+
+    if (fourcc == 'MPLT')
+    {
+      noggit::adt::AdtPointLightChunk light_chunk;
+      
+      // Read chunk data into a buffer
+      std::vector<char> chunk_data(size);
+      theFile.read(chunk_data.data(), size);
+      
+      // Create stream from buffer
+      std::stringstream chunk_stream(std::ios::in | std::ios::out | std::ios::binary);
+      chunk_stream.write("MPLT", 4);  // Write chunk ID
+      uint32_t chunk_size = size;
+      chunk_stream.write(reinterpret_cast<char*>(&chunk_size), 4);  // Write chunk size
+      chunk_stream.write(chunk_data.data(), size);  // Write chunk data
+      chunk_stream.seekg(0);
+      
+      light_chunk.readFromStream(chunk_stream);
+      
+      // Load lights into world's light manager
+      auto lights = light_chunk.getLights();
+      noggit::rendering::PointLightManager* light_manager = _world->getPointLightManager();
+      
+      if (light_manager)
+      {
+        for (auto& light : lights)
+        {
+          light_manager->addLight(std::move(light));
+        }
+        LogDebug << "Loaded " << lights.size() << " point lights from MPLT chunk" << std::endl;
+      }
     }
   }
 
@@ -638,12 +691,14 @@ void MapTile::saveTile(World* world)
 
   // MHDR
   int lMHDR_Position = lCurrentPosition;
-  lADTFile.Extend(8 + 0x40);
-  SetChunkHeader(lADTFile, lCurrentPosition, 'MHDR', 0x40);
+  lADTFile.Extend(8 + 0x44);  // Extended to include mplt field
+  SetChunkHeader(lADTFile, lCurrentPosition, 'MHDR', 0x44);
 
   lADTFile.GetPointer<MHDR>(lMHDR_Position + 8)->flags = mFlags;
+  // Initialize mplt to 0 (will be set later if lights exist)
+  lADTFile.GetPointer<MHDR>(lMHDR_Position + 8)->mplt = 0;
 
-  lCurrentPosition += 8 + 0x40;
+  lCurrentPosition += 8 + 0x44;
 
 
   // MCIN
@@ -834,6 +889,61 @@ void MapTile::saveTile(World* world)
   LogDebug << "Added " << lID << " wmos to MODF" << std::endl;
 
   lCurrentPosition += 8 + lMODF_Size;
+
+  // MPLT - Point Lights (custom chunk)
+  noggit::rendering::PointLightManager* light_manager = world->getPointLightManager();
+  
+  if (light_manager && !light_manager->lights().empty())
+  {
+    // Create chunk with lights that are in this ADT tile
+    noggit::adt::AdtPointLightChunk light_chunk;
+    
+    // Calculate ADT tile coordinates
+    glm::vec2 adt_tile_coords(
+      static_cast<float>(index.x),
+      static_cast<float>(index.z)
+    );
+    
+    // Add lights that are within this tile
+    for (auto const& light : light_manager->lights())
+    {
+      if (light && noggit::adt::AdtPointLightSerializer::isLightInAdtTile(
+            light.get(), adt_tile_coords))
+      {
+        light_chunk.addLight(light.get());
+      }
+    }
+    
+    // Only write chunk if there are lights
+    if (light_chunk.getChunkSize() > 0)
+    {
+      uint32_t lMPLT_Size = light_chunk.getChunkSize();
+      
+      // Extend array for chunk header + data
+      lADTFile.Extend(8 + lMPLT_Size);
+      SetChunkHeader(lADTFile, lCurrentPosition, 'MPLT', lMPLT_Size);
+      
+      // Set MHDR offset (relative to MHDR.data start, which is at +8)
+      lADTFile.GetPointer<MHDR>(lMHDR_Position + 8)->mplt = lCurrentPosition - 0x14;
+      
+      // Write chunk data directly to array
+      light_chunk.writeToArray(lADTFile.GetPointer<char>(lCurrentPosition + 8));
+      
+      lCurrentPosition += 8 + lMPLT_Size;
+      
+      LogDebug << "Added " << (lMPLT_Size / 112) << " point lights to MPLT" << std::endl;
+    }
+    else
+    {
+      // No lights in this tile, set offset to 0
+      lADTFile.GetPointer<MHDR>(lMHDR_Position + 8)->mplt = 0;
+    }
+  }
+  else
+  {
+    // No light manager or no lights, set offset to 0
+    lADTFile.GetPointer<MHDR>(lMHDR_Position + 8)->mplt = 0;
+  }
 
   //MH2O
   Water.saveToFile(lADTFile, lMHDR_Position, lCurrentPosition);

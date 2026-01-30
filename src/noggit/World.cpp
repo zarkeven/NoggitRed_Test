@@ -2,6 +2,7 @@
 
 #include <noggit/World.h>
 #include <noggit/World.inl>
+#include <noggit/rendering/PointLightManager.hpp>
 
 #include <math/frustum.hpp>
 #include <noggit/Brush.h> // brush
@@ -109,6 +110,7 @@ World::World(const std::string& name, int map_id, Noggit::NoggitRenderContext co
     , _current_selection()
     , _settings(new QSettings())
     , _context(context)
+    , _point_light_manager(new noggit::rendering::PointLightManager())
 {
   LogDebug << "Loading world \"" << name << "\"." << std::endl;
   _loaded_tiles_buffer[0] = std::make_pair<std::pair<int, int>, MapTile*>(std::make_pair(0, 0), nullptr);
@@ -3539,5 +3541,14 @@ void World::clear_selection_groups()
     }
     _selection_groups.clear(); // in case it didn't properly clear
     saveSelectionGroups(); // only save once
+}
+
+World::~World()
+{
+  if (_point_light_manager)
+  {
+    delete _point_light_manager;
+    _point_light_manager = nullptr;
+  }
 }
 

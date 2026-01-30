@@ -79,7 +79,8 @@ struct MHDR
   /*034h*/  uint32_t pad5;
   /*038h*/  uint32_t pad6;
   /*03Ch*/  uint32_t pad7;
-  /*040h*/
+  /*040h*/  uint32_t mplt;  // Point Light Information (custom chunk)
+  /*044h*/
 };
 
 struct ENTRY_MCIN

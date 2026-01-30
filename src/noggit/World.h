@@ -47,6 +47,11 @@ class Brush;
 class MapTile;
 class QPixmap;
 
+namespace noggit::rendering
+{
+  class PointLightManager;
+}
+
 static const float detail_size = 8.0f;
 
 using StripType = uint16_t;
@@ -81,6 +86,7 @@ public:
   std::string basename;
 
   explicit World(const std::string& name, int map_id, Noggit::NoggitRenderContext context, bool create_empty = false);
+  ~World();
 
   void LoadSavedSelectionGroups();
 
@@ -423,11 +429,19 @@ protected:
 
   Noggit::Rendering::WorldRender _renderer;
 
+  // Point Light System
+  noggit::rendering::PointLightManager* _point_light_manager;
+
   // Debug metrics
   unsigned _n_loaded_tiles;
   unsigned _n_rendered_tiles;
 
   // unsigned _n_loaded_objects; // done from instance storage size currently
   unsigned _n_rendered_objects;
+
+public:
+  // Point Light System access
+  noggit::rendering::PointLightManager* getPointLightManager() { return _point_light_manager; }
+  noggit::rendering::PointLightManager const* getPointLightManager() const { return _point_light_manager; }
 
 };
